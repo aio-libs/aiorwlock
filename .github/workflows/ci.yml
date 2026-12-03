@@ -11,9 +11,7 @@ on:
   schedule:
     - cron: "0 6 * * *" # Daily 6AM UTC build
 
-permissions:
-  pull-requests: write
-  contents: write
+
 
 jobs:
   lint:
@@ -76,6 +74,9 @@ jobs:
   dependabot:
     name: "Dependabot Automerge"
     needs: [test]
+    permissions:
+      pull-requests: write
+      contents: write
     runs-on: ubuntu-latest
     if: ${{ github.actor == 'dependabot[bot]' }}
     steps:
