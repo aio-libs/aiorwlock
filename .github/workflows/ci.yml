@@ -12,7 +12,6 @@ on:
     - cron: "0 6 * * *" # Daily 6AM UTC build
 
 
-
 jobs:
   lint:
     name: Linter
