@@ -181,24 +181,26 @@ class _RWLockCore:
         self._wake_up()
 
     def _wake_up(self) -> None:
-        # If no one is reading or writing, wake up write waiters
-        # first, only one write waiter should be waken up, if no
-        # write waiters and have read waiters, wake up all read
-        # waiters.
-        if self._r_state == 0 and self._w_state == 0:
-            if self._write_waiters:
-                # Wake up the first waiter which isn't cancelled.
-                for fut in self._write_waiters:
-                    if not fut.done():
-                        fut.set_result(None)
-                        self._w_state += 1
-                        return
+        # A waiting writer goes first. Wake only one, once nobody is
+        # reading or writing. If no writer is waiting, wake up all read
+        # waiters, even while others are reading. They may have queued
+        # behind a writer that was cancelled.
+        if self._w_state > 0:
+            return
 
-            # Wake up all not cancelled waiters.
-            for fut in self._read_waiters:
-                if not fut.done():
+        # Find the first waiter which isn't cancelled.
+        for fut in self._write_waiters:
+            if not fut.done():
+                if self._r_state == 0:
                     fut.set_result(None)
-                    self._r_state += 1
+                    self._w_state += 1
+                return
+
+        # Wake up all not cancelled waiters.
+        for fut in self._read_waiters:
+            if not fut.done():
+                fut.set_result(None)
+                self._r_state += 1
 
 
 class _ContextManagerMixin:

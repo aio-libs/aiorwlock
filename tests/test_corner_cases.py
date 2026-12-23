@@ -252,3 +252,31 @@ async def test_cancelled_writer_waiters() -> None:
     assert acquired
     assert not rl.locked
     assert not wl.locked
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('fast', [True, False])
+async def test_cancelled_writer_wakes_readers_behind_it(fast) -> None:
+    rwlock = RWLock(fast=fast)
+
+    async def write() -> None:
+        async with rwlock.writer_lock:
+            pass
+
+    async def read() -> None:
+        async with rwlock.reader_lock:
+            pass
+
+    async with rwlock.reader_lock:
+        writer = asyncio.create_task(write())
+        await asyncio.sleep(0)
+        reader = asyncio.create_task(read())
+        await asyncio.sleep(0)
+        assert not reader.done()
+
+        writer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await writer
+
+        # Only readers are left, so the first one must not block the second.
+        await asyncio.wait_for(reader, 1)
