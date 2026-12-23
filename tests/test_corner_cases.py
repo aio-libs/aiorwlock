@@ -1,5 +1,6 @@
 import asyncio
 import contextlib
+from collections import deque
 
 import pytest
 
@@ -252,3 +253,60 @@ async def test_cancelled_writer_waiters() -> None:
     assert acquired
     assert not rl.locked
     assert not wl.locked
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('fast', [True, False])
+async def test_cancelled_writer_wakes_readers_behind_it(fast) -> None:
+    rwlock = RWLock(fast=fast)
+
+    async def write() -> None:
+        async with rwlock.writer_lock:
+            pass
+
+    async def read() -> None:
+        async with rwlock.reader_lock:
+            pass
+
+    async with rwlock.reader_lock:
+        writer = asyncio.create_task(write())
+        await asyncio.sleep(0)
+        reader = asyncio.create_task(read())
+        await asyncio.sleep(0)
+        assert not reader.done()
+
+        writer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await writer
+
+        # Only readers are left, so the first one must not block the second.
+        await asyncio.wait_for(reader, 1)
+
+
+@pytest.mark.asyncio
+async def test_reader_batch_is_scanned_once(fast_track) -> None:
+    class CountingDeque(deque):
+        visits = 0
+
+        def __iter__(self):
+            for fut in super().__iter__():
+                self.visits += 1
+                yield fut
+
+    rwlock = RWLock(fast=fast_track)
+    waiters = CountingDeque()
+    rwlock.reader_lock._lock._read_waiters = waiters
+
+    async def read() -> None:
+        async with rwlock.reader_lock:
+            pass
+
+    async with rwlock.writer_lock:
+        readers = [asyncio.create_task(read()) for _ in range(100)]
+        await asyncio.sleep(0)
+        queued = len(waiters)
+
+    await asyncio.wait_for(asyncio.gather(*readers), 2)
+    assert queued == len(readers)
+    # Releasing each reader must not rescan the rest of the woken batch.
+    assert waiters.visits <= queued
