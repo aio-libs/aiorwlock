@@ -176,6 +176,10 @@ class _RWLockCore:
             raise RuntimeError("Cannot release an un-acquired lock") from exc
         if lock_type == self._RL:
             self._r_state -= 1
+            # Only the last reader can unblock a writer. Writer cancellation
+            # wakes queued readers directly, so avoid rescanning their batch.
+            if self._r_state:
+                return
         else:
             self._w_state -= 1
         self._wake_up()
