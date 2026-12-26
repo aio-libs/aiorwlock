@@ -1,0 +1,15 @@
+line-length = 79
+target-version = "py311"
+
+[format]
+quote-style = "preserve"
+
+[lint]
+select = [
+  "B",
+  "E",
+  "F",
+  "I",
+  "UP",
+  "W",
+]

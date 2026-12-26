@@ -26,6 +26,9 @@ Homepage = "https://github.com/aio-libs/aiorwlock"
 Repository = "https://github.com/aio-libs/aiorwlock"
 Documentation = "https://github.com/aio-libs/aiorwlock"
 
+[tool.poetry]
+include = [{ path = ".ruff.toml", format = "sdist" }]
+
 [tool.poetry.group.dev.dependencies]
 bandit = "1.9.4"
 mypy = "2.5.0"
@@ -45,16 +48,6 @@ filterwarnings = ["error"]
 testpaths = ["tests"]
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
-
-[tool.ruff]
-line-length = 79
-target-version = "py311"
-
-[tool.ruff.format]
-quote-style = "preserve"
-
-[tool.ruff.lint]
-select = ["E", "F", "W", "B", "I", "UP"]
 
 [tool.mypy]
 [tool.mypy-pytest]
